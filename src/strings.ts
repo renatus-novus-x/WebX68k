@@ -232,6 +232,30 @@ interface Dict {
   settingsSerialUnsupported(): string;
   settingsSerialCoreUnsupported(): string;
   settingsClose(): string;
+  settingsSuperimposeTitle(): string;
+  settingsSuperimposeNote(): string;
+  settingsSuperimposeEnabled(): string;
+  settingsSuperimposeSource(): string;
+  settingsSuperimposeSourceDemo(): string;
+  settingsSuperimposeSourceFile(): string;
+  settingsSuperimposeSourceEmbed(): string;
+  settingsSuperimposeSourceDisplay(): string;
+  settingsSuperimposeSourceCamera(): string;
+  settingsSuperimposeEmbedApply(): string;
+  settingsSuperimposeMode(): string;
+  settingsSuperimposeModeLuma(): string;
+  settingsSuperimposeModeExact(): string;
+  settingsSuperimposeThreshold(): string;
+  settingsSuperimposeSoftness(): string;
+  settingsSuperimposeBrightness(): string;
+  settingsSuperimposeFit(): string;
+  settingsSuperimposeFailed(): string;
+  settingsSuperimposeCrop(): string;
+  settingsSuperimposeCropTop(): string;
+  settingsSuperimposeCropRight(): string;
+  settingsSuperimposeCropBottom(): string;
+  settingsSuperimposeCropLeft(): string;
+  settingsSuperimposeCropReset(): string;
   biosStatusUser(): string;
   biosStatusBundled(): string;
   biosStatusNone(): string;
@@ -769,6 +793,31 @@ const STRINGS: Record<Lang, Dict> = {
     settingsSerialCoreUnsupported: () =>
       '読み込まれたエミュレーターコアはシリアルブリッジに対応していません。ページを再読み込みしてください。',
     settingsClose: () => '閉じる',
+    settingsSuperimposeTitle: () => 'スーパーインポーズ',
+    settingsSuperimposeNote: () =>
+      'ゲスト画面の黒い部分を透明にして、背景の映像を透かします。背景はこのページ内に置かれるため、動画ファイル・YouTube埋め込み・画面キャプチャ・カメラが使えます。',
+    settingsSuperimposeEnabled: () => '有効にする',
+    settingsSuperimposeSource: () => '背景',
+    settingsSuperimposeSourceDemo: () => '内蔵デモ(地球)',
+    settingsSuperimposeSourceFile: () => 'ファイル(動画/画像)',
+    settingsSuperimposeSourceEmbed: () => '埋め込みURL(YouTube等)',
+    settingsSuperimposeSourceDisplay: () => '画面/ウィンドウをキャプチャ',
+    settingsSuperimposeSourceCamera: () => 'カメラ',
+    settingsSuperimposeEmbedApply: () => '適用',
+    settingsSuperimposeMode: () => 'キー方式',
+    settingsSuperimposeModeLuma: () => '輝度キー',
+    settingsSuperimposeModeExact: () => '完全な黒のみ',
+    settingsSuperimposeThreshold: () => 'しきい値',
+    settingsSuperimposeSoftness: () => '柔らかさ',
+    settingsSuperimposeBrightness: () => '背景の明るさ',
+    settingsSuperimposeFit: () => '背景の合わせ方',
+    settingsSuperimposeFailed: () => '背景を取得できませんでした(許可されなかった可能性があります)。',
+    settingsSuperimposeCrop: () => '背景の切り取り',
+    settingsSuperimposeCropTop: () => '上',
+    settingsSuperimposeCropRight: () => '右',
+    settingsSuperimposeCropBottom: () => '下',
+    settingsSuperimposeCropLeft: () => '左',
+    settingsSuperimposeCropReset: () => 'リセット',
     biosStatusUser: () => '設定済み',
     biosStatusBundled: () => '同梱ROM使用中(差し替え可)',
     biosStatusNone: () => '未設定',
@@ -1206,6 +1255,31 @@ const STRINGS: Record<Lang, Dict> = {
     settingsSerialCoreUnsupported: () =>
       'The loaded emulator core does not support the serial bridge. Reload the page.',
     settingsClose: () => 'Close',
+    settingsSuperimposeTitle: () => 'Superimpose',
+    settingsSuperimposeNote: () =>
+      'Makes the black parts of the guest screen transparent so a background shows through. The background lives inside this page: a video file, a YouTube embed, screen capture, or a camera.',
+    settingsSuperimposeEnabled: () => 'Enable',
+    settingsSuperimposeSource: () => 'Background',
+    settingsSuperimposeSourceDemo: () => 'Built-in demo (Earth)',
+    settingsSuperimposeSourceFile: () => 'File (video/image)',
+    settingsSuperimposeSourceEmbed: () => 'Embed URL (YouTube etc.)',
+    settingsSuperimposeSourceDisplay: () => 'Capture screen/window',
+    settingsSuperimposeSourceCamera: () => 'Camera',
+    settingsSuperimposeEmbedApply: () => 'Apply',
+    settingsSuperimposeMode: () => 'Key mode',
+    settingsSuperimposeModeLuma: () => 'Luma key',
+    settingsSuperimposeModeExact: () => 'Exact black only',
+    settingsSuperimposeThreshold: () => 'Threshold',
+    settingsSuperimposeSoftness: () => 'Softness',
+    settingsSuperimposeBrightness: () => 'Background brightness',
+    settingsSuperimposeFit: () => 'Background fit',
+    settingsSuperimposeFailed: () => 'Could not get the background (permission may have been denied).',
+    settingsSuperimposeCrop: () => 'Background crop',
+    settingsSuperimposeCropTop: () => 'Top',
+    settingsSuperimposeCropRight: () => 'Right',
+    settingsSuperimposeCropBottom: () => 'Bottom',
+    settingsSuperimposeCropLeft: () => 'Left',
+    settingsSuperimposeCropReset: () => 'Reset',
     biosStatusUser: () => 'Configured',
     biosStatusBundled: () => 'Using bundled ROM (replaceable)',
     biosStatusNone: () => 'Not set',

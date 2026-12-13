@@ -412,6 +412,86 @@
         <span id="speed-actual"></span>
       </div>
 
+
+      <div class="settings-serial-heading">
+        <h3 id="settings-superimpose-title" class="rom-modal-section-title">スーパーインポーズ</h3>
+        <p id="settings-superimpose-note" class="rom-modal-section-note settings-section-note"></p>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-enabled-label" for="cfg-superimpose-enabled">有効にする</label>
+        <input id="cfg-superimpose-enabled" type="checkbox" />
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-source-label" for="cfg-superimpose-source">背景</label>
+        <select id="cfg-superimpose-source">
+          <option id="superimpose-source-demo" value="demo">内蔵デモ(地球)</option>
+          <option id="superimpose-source-file" value="file">ファイル(動画/画像)</option>
+          <option id="superimpose-source-embed" value="embed">埋め込みURL(YouTube等)</option>
+          <option id="superimpose-source-display" value="display">画面/ウィンドウをキャプチャ</option>
+          <option id="superimpose-source-camera" value="camera">カメラ</option>
+        </select>
+        <input id="cfg-superimpose-file" type="file" accept="video/*,image/*" hidden />
+      </div>
+      <div class="field-row" id="superimpose-embed-row" hidden>
+        <label for="cfg-superimpose-embed-url">URL</label>
+        <input id="cfg-superimpose-embed-url" type="url" placeholder="https://www.youtube.com/watch?v=..." />
+        <button id="cfg-superimpose-embed-apply" type="button" class="rom-close-btn">適用</button>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-mode-label" for="cfg-superimpose-mode">キー方式</label>
+        <select id="cfg-superimpose-mode">
+          <option id="superimpose-mode-luma" value="luma">輝度キー</option>
+          <option id="superimpose-mode-exact" value="exact-black">完全な黒のみ</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-threshold-label" for="cfg-superimpose-threshold">しきい値</label>
+        <input id="cfg-superimpose-threshold" type="range" min="0" max="0.2" step="0.005" />
+        <span id="superimpose-threshold-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-softness-label" for="cfg-superimpose-softness">柔らかさ</label>
+        <input id="cfg-superimpose-softness" type="range" min="0" max="0.2" step="0.005" />
+        <span id="superimpose-softness-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-brightness-label" for="cfg-superimpose-brightness">背景の明るさ</label>
+        <input id="cfg-superimpose-brightness" type="range" min="0" max="1" step="0.05" />
+        <span id="superimpose-brightness-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-fit-label" for="cfg-superimpose-fit">背景の合わせ方</label>
+        <select id="cfg-superimpose-fit">
+          <option value="cover">cover</option>
+          <option value="contain">contain</option>
+          <option value="fill">fill</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <span id="settings-superimpose-crop-label">背景の切り取り</span>
+        <button id="cfg-superimpose-crop-reset" type="button" class="rom-close-btn">リセット</button>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-crop-top-label" for="cfg-superimpose-crop-top">上</label>
+        <input id="cfg-superimpose-crop-top" type="range" min="0" max="90" step="0.5" />
+        <span id="superimpose-crop-top-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-crop-right-label" for="cfg-superimpose-crop-right">右</label>
+        <input id="cfg-superimpose-crop-right" type="range" min="0" max="90" step="0.5" />
+        <span id="superimpose-crop-right-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-crop-bottom-label" for="cfg-superimpose-crop-bottom">下</label>
+        <input id="cfg-superimpose-crop-bottom" type="range" min="0" max="90" step="0.5" />
+        <span id="superimpose-crop-bottom-value"></span>
+      </div>
+      <div class="field-row">
+        <label id="settings-superimpose-crop-left-label" for="cfg-superimpose-crop-left">左</label>
+        <input id="cfg-superimpose-crop-left" type="range" min="0" max="90" step="0.5" />
+        <span id="superimpose-crop-left-value"></span>
+      </div>
+
       <div class="settings-serial-heading">
         <h3 id="settings-serial-title" class="rom-modal-section-title">シリアルポート</h3>
         <p id="settings-serial-unsupported" class="rom-modal-section-note serial-unsupported" hidden>

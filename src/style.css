@@ -2476,3 +2476,32 @@ body.immersive .console-card {
   margin: 4px 6px;
   background: var(--border);
 }
+
+/* スーパーインポーズ背景レイヤ: .stage 内で #screen の真下に敷く。
+   前景の透明部分(キーイング済みアルファ)から透けて見える。 */
+#superimpose-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #000;
+}
+#superimpose-bg[hidden] {
+  display: none;
+}
+#superimpose-bg .superimpose-media {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  object-fit: cover;
+}
+/* 有効時は #screen / .stage の黒背景を外し、背景レイヤが見えるようにする。
+   #screen は背景レイヤより上に重ねる(通常フロー+position:relative)。 */
+.stage.superimpose-on {
+  background: transparent;
+}
+.stage.superimpose-on #screen {
+  position: relative;
+  background: transparent;
+}

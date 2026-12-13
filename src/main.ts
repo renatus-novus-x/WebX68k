@@ -240,6 +240,14 @@ import {
 } from './hostfs/diag-report';
 import { shouldShowDriveRow } from './drive-visibility';
 import { SharpView } from './sharp-view';
+import {
+  SuperimposeBackground,
+  loadSuperimposeSettings,
+  saveSuperimposeSettings,
+  type SuperimposeSettings,
+  type SuperimposeSourceKind,
+} from './superimpose';
+import type { KeyingMode } from './rgb565';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const bootOverlay = document.getElementById('boot-overlay') as HTMLDivElement;
@@ -274,6 +282,48 @@ const stageFrameEl = document.querySelector('.stage-frame') as HTMLDivElement;
 // #screen(実解像度canvas)の上に重ねる「シャープ・バイリニア」表示専用canvas。
 // #screenのバッファサイズ・描画処理には一切触れない(src/sharp-view.ts 冒頭コメント参照)。
 const sharpView = new SharpView(stageEl, canvas);
+// --- スーパーインポーズ ---
+// 前景のキーイングは LibretroHost の変換表(src/rgb565.ts)に焼き込み、
+// 背景は .stage 内の DOM レイヤ(src/superimpose.ts)に置く。
+// ?superimpose=1 で内蔵デモ背景を有効化して開ける(共有URL用、保存はしない)。
+const superimposeBg = new SuperimposeBackground(stageEl, canvas);
+let superimposeSettings: SuperimposeSettings = loadSuperimposeSettings();
+const superimposeUrlParam = new URLSearchParams(location.search).get('superimpose');
+if (superimposeUrlParam === '1') {
+  superimposeSettings = { ...superimposeSettings, enabled: true, source: 'demo' };
+}
+const cropParam = new URLSearchParams(location.search).get('crop');
+if (cropParam) {
+  const [top, right, bottom, left] = cropParam.split(',').map((v) => Number(v) || 0);
+  superimposeSettings.crop = { top, right, bottom, left };
+}
+
+function applySuperimpose(save = true): void {
+  stageEl.classList.toggle('superimpose-on', superimposeSettings.enabled);
+  host?.setKeying(superimposeSettings.enabled ? superimposeSettings.keying : null);
+  workerCoreProxy?.setKeyingLive(
+    superimposeSettings.enabled ? superimposeSettings.keying : null,
+  );
+  superimposeBg.apply(superimposeSettings);
+  if (save) saveSuperimposeSettings(superimposeSettings);
+}
+
+async function setSuperimposeSource(kind: SuperimposeSourceKind): Promise<void> {
+  superimposeSettings.source = kind;
+  try {
+    if (kind === 'demo') superimposeBg.showDemo();
+    else if (kind === 'display') await superimposeBg.showDisplayCapture();
+    else if (kind === 'camera') await superimposeBg.showCamera();
+    else if (kind === 'embed' && superimposeSettings.embedUrl) {
+      superimposeBg.showEmbed(superimposeSettings.embedUrl);
+    }
+    // 'file' はファイル選択の change で入れる。
+  } catch {
+    showToast(t('settingsSuperimposeFailed'), 8000);
+  }
+  applySuperimpose();
+}
+
 // ウィンドウ表示時のリスケール(後述の rescale())で高さ計算に使う周辺要素。
 const mainEl = document.querySelector('main') as HTMLElement;
 const consoleCardEl = document.querySelector('.console-card') as HTMLElement;
@@ -4621,6 +4671,7 @@ async function bootWorkerCore(): Promise<void> {
   const proxy = new WorkerCoreProxy();
   workerCoreProxy = proxy;
   proxy.setVideoHidden(document.visibilityState === 'hidden');
+  proxy.setKeyingLive(superimposeSettings.enabled ? superimposeSettings.keying : null);
   coreProxy = proxy;
 
   // DEV専用の計測プローブ応答(workerTickProbeRead()参照)。以前のpending readはこの
@@ -4963,6 +5014,7 @@ async function bootCore(): Promise<void> {
   // 毎フレームの putImageData 直後に#screen-sharpを描き直す(present()は軽量なdrawImage
   // 1回なので、rescale()と違って解像度変化の有無に関わらず呼んでよい)。
   host.onFramePresented = () => sharpView.present();
+  host.setKeying(superimposeSettings.enabled ? superimposeSettings.keying : null);
   // 2026-08-31追記(コーディネータ指摘への対応、手順9): 以前はここで文字列リテラルを
   // 直接setCoreOption()へ渡していたが、Worker経路(bootWorkerCore())側は同じ値の
   // つもりで別々に組み立てたオブジェクトを渡しており、実際に px68k_cpuspeed が
@@ -5467,6 +5519,117 @@ cfgBootDevice.addEventListener('change', () => {
     });
 });
 
+
+// スーパーインポーズ設定 UI の配線。
+const cfgSuperimposeEnabled = document.getElementById('cfg-superimpose-enabled') as HTMLInputElement;
+const cfgSuperimposeSource = document.getElementById('cfg-superimpose-source') as HTMLSelectElement;
+const cfgSuperimposeFile = document.getElementById('cfg-superimpose-file') as HTMLInputElement;
+const superimposeEmbedRow = document.getElementById('superimpose-embed-row') as HTMLDivElement;
+const cfgSuperimposeEmbedUrl = document.getElementById('cfg-superimpose-embed-url') as HTMLInputElement;
+const cfgSuperimposeEmbedApply = document.getElementById('cfg-superimpose-embed-apply') as HTMLButtonElement;
+const cfgSuperimposeMode = document.getElementById('cfg-superimpose-mode') as HTMLSelectElement;
+const cfgSuperimposeThreshold = document.getElementById('cfg-superimpose-threshold') as HTMLInputElement;
+const cfgSuperimposeSoftness = document.getElementById('cfg-superimpose-softness') as HTMLInputElement;
+const cfgSuperimposeBrightness = document.getElementById('cfg-superimpose-brightness') as HTMLInputElement;
+const cfgSuperimposeFit = document.getElementById('cfg-superimpose-fit') as HTMLSelectElement;
+const cfgSuperimposeCrop = {
+  top: document.getElementById('cfg-superimpose-crop-top') as HTMLInputElement,
+  right: document.getElementById('cfg-superimpose-crop-right') as HTMLInputElement,
+  bottom: document.getElementById('cfg-superimpose-crop-bottom') as HTMLInputElement,
+  left: document.getElementById('cfg-superimpose-crop-left') as HTMLInputElement,
+};
+const cfgSuperimposeCropReset = document.getElementById(
+  'cfg-superimpose-crop-reset',
+) as HTMLButtonElement;
+
+function syncSuperimposeUi(): void {
+  cfgSuperimposeEnabled.checked = superimposeSettings.enabled;
+  cfgSuperimposeSource.value = superimposeSettings.source;
+  cfgSuperimposeFile.hidden = superimposeSettings.source !== 'file';
+  superimposeEmbedRow.hidden = superimposeSettings.source !== 'embed';
+  cfgSuperimposeEmbedUrl.value = superimposeSettings.embedUrl;
+  cfgSuperimposeMode.value = superimposeSettings.keying.mode;
+  cfgSuperimposeThreshold.value = String(superimposeSettings.keying.threshold);
+  cfgSuperimposeSoftness.value = String(superimposeSettings.keying.softness);
+  cfgSuperimposeBrightness.value = String(superimposeSettings.brightness);
+  cfgSuperimposeFit.value = superimposeSettings.fit;
+  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+    cfgSuperimposeCrop[side].value = String(superimposeSettings.crop[side]);
+    document.getElementById(`superimpose-crop-${side}-value`)!.textContent =
+      `${superimposeSettings.crop[side]}%`;
+  }
+  document.getElementById('superimpose-threshold-value')!.textContent =
+    superimposeSettings.keying.threshold.toFixed(3);
+  document.getElementById('superimpose-softness-value')!.textContent =
+    superimposeSettings.keying.softness.toFixed(3);
+  document.getElementById('superimpose-brightness-value')!.textContent =
+    superimposeSettings.brightness.toFixed(2);
+}
+
+cfgSuperimposeEnabled.addEventListener('change', () => {
+  superimposeSettings.enabled = cfgSuperimposeEnabled.checked;
+  if (superimposeSettings.enabled && !superimposeBg.mediaElement) {
+    void setSuperimposeSource(superimposeSettings.source);
+  }
+  applySuperimpose();
+});
+cfgSuperimposeSource.addEventListener('change', () => {
+  const kind = cfgSuperimposeSource.value as SuperimposeSourceKind;
+  superimposeSettings.source = kind;
+  syncSuperimposeUi();
+  if (kind !== 'file') void setSuperimposeSource(kind);
+  else applySuperimpose();
+});
+cfgSuperimposeFile.addEventListener('change', () => {
+  const file = cfgSuperimposeFile.files?.[0];
+  if (file) {
+    superimposeBg.showFile(file);
+    applySuperimpose();
+  }
+});
+cfgSuperimposeEmbedApply.addEventListener('click', () => {
+  superimposeSettings.embedUrl = cfgSuperimposeEmbedUrl.value;
+  if (superimposeSettings.embedUrl) superimposeBg.showEmbed(superimposeSettings.embedUrl);
+  applySuperimpose();
+});
+cfgSuperimposeMode.addEventListener('change', () => {
+  superimposeSettings.keying.mode = cfgSuperimposeMode.value as KeyingMode;
+  applySuperimpose();
+});
+for (const [input, apply] of [
+  [cfgSuperimposeThreshold, (v: number) => (superimposeSettings.keying.threshold = v)],
+  [cfgSuperimposeSoftness, (v: number) => (superimposeSettings.keying.softness = v)],
+  [cfgSuperimposeBrightness, (v: number) => (superimposeSettings.brightness = v)],
+] as const) {
+  input.addEventListener('input', () => {
+    apply(Number(input.value));
+    syncSuperimposeUi();
+    applySuperimpose();
+  });
+}
+cfgSuperimposeFit.addEventListener('change', () => {
+  superimposeSettings.fit = cfgSuperimposeFit.value as SuperimposeSettings['fit'];
+  applySuperimpose();
+});
+for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+  cfgSuperimposeCrop[side].addEventListener('input', () => {
+    superimposeSettings.crop[side] = Number(cfgSuperimposeCrop[side].value);
+    syncSuperimposeUi();
+    applySuperimpose();
+  });
+}
+cfgSuperimposeCropReset.addEventListener('click', () => {
+  superimposeSettings.crop = { top: 0, right: 0, bottom: 0, left: 0 };
+  syncSuperimposeUi();
+  applySuperimpose();
+});
+syncSuperimposeUi();
+if (superimposeSettings.enabled) {
+  void setSuperimposeSource(superimposeSettings.source);
+} else {
+  applySuperimpose(false);
+}
+
 function openSettingsDialog(): void {
   settingsBackdrop.classList.remove('hidden');
   void refreshBootDeviceUi();
@@ -5632,6 +5795,29 @@ function applyDocumentStrings(): void {
   serialUnsupportedEl.textContent = t('settingsSerialUnsupported');
   updateSerialUi();
   settingsCloseBtn.textContent = t('settingsClose');
+  document.getElementById('settings-superimpose-title')!.textContent = t('settingsSuperimposeTitle');
+  document.getElementById('settings-superimpose-note')!.textContent = t('settingsSuperimposeNote');
+  document.getElementById('settings-superimpose-enabled-label')!.textContent = t('settingsSuperimposeEnabled');
+  document.getElementById('settings-superimpose-source-label')!.textContent = t('settingsSuperimposeSource');
+  document.getElementById('superimpose-source-demo')!.textContent = t('settingsSuperimposeSourceDemo');
+  document.getElementById('superimpose-source-file')!.textContent = t('settingsSuperimposeSourceFile');
+  document.getElementById('superimpose-source-embed')!.textContent = t('settingsSuperimposeSourceEmbed');
+  document.getElementById('superimpose-source-display')!.textContent = t('settingsSuperimposeSourceDisplay');
+  document.getElementById('superimpose-source-camera')!.textContent = t('settingsSuperimposeSourceCamera');
+  cfgSuperimposeEmbedApply.textContent = t('settingsSuperimposeEmbedApply');
+  document.getElementById('settings-superimpose-mode-label')!.textContent = t('settingsSuperimposeMode');
+  document.getElementById('superimpose-mode-luma')!.textContent = t('settingsSuperimposeModeLuma');
+  document.getElementById('superimpose-mode-exact')!.textContent = t('settingsSuperimposeModeExact');
+  document.getElementById('settings-superimpose-threshold-label')!.textContent = t('settingsSuperimposeThreshold');
+  document.getElementById('settings-superimpose-softness-label')!.textContent = t('settingsSuperimposeSoftness');
+  document.getElementById('settings-superimpose-brightness-label')!.textContent = t('settingsSuperimposeBrightness');
+  document.getElementById('settings-superimpose-fit-label')!.textContent = t('settingsSuperimposeFit');
+  document.getElementById('settings-superimpose-crop-label')!.textContent = t('settingsSuperimposeCrop');
+  document.getElementById('settings-superimpose-crop-top-label')!.textContent = t('settingsSuperimposeCropTop');
+  document.getElementById('settings-superimpose-crop-right-label')!.textContent = t('settingsSuperimposeCropRight');
+  document.getElementById('settings-superimpose-crop-bottom-label')!.textContent = t('settingsSuperimposeCropBottom');
+  document.getElementById('settings-superimpose-crop-left-label')!.textContent = t('settingsSuperimposeCropLeft');
+  cfgSuperimposeCropReset.textContent = t('settingsSuperimposeCropReset');
   setBiosStatus(biosIplStatus, biosIplState);
   setBiosStatus(biosCgStatus, biosCgState);
 
@@ -7827,6 +8013,45 @@ function saveScreenshot(): void {
   tmp.height = src.height;
   const ctx = tmp.getContext('2d');
   if (!ctx) return;
+  // スーパーインポーズ中は、読み戻せる背景(動画/画像/canvas)だけ合成する。
+  // iframe 背景は同一オリジン制限で読み戻せないため前景のみ(透明PNG)になる。
+  const bgMedia = superimposeSettings.enabled ? superimposeBg.mediaElement : null;
+  if (
+    bgMedia instanceof HTMLVideoElement ||
+    bgMedia instanceof HTMLImageElement ||
+    bgMedia instanceof HTMLCanvasElement
+  ) {
+    try {
+      const intrinsicW =
+        bgMedia instanceof HTMLVideoElement
+          ? bgMedia.videoWidth
+          : bgMedia instanceof HTMLImageElement
+            ? bgMedia.naturalWidth
+            : bgMedia.width;
+      const intrinsicH =
+        bgMedia instanceof HTMLVideoElement
+          ? bgMedia.videoHeight
+          : bgMedia instanceof HTMLImageElement
+            ? bgMedia.naturalHeight
+            : bgMedia.height;
+      const { top, right, bottom, left } = superimposeSettings.crop;
+      ctx.filter = `brightness(${superimposeSettings.brightness})`;
+      ctx.drawImage(
+        bgMedia,
+        (left / 100) * intrinsicW,
+        (top / 100) * intrinsicH,
+        Math.max(1, (1 - (left + right) / 100) * intrinsicW),
+        Math.max(1, (1 - (top + bottom) / 100) * intrinsicH),
+        0,
+        0,
+        tmp.width,
+        tmp.height,
+      );
+      ctx.filter = 'none';
+    } catch {
+      // CORS で汚染された背景は諦めて前景だけ保存する。
+    }
+  }
   ctx.drawImage(src, 0, 0);
   tmp.toBlob((blob) => {
     if (!blob) return;
