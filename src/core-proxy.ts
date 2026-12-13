@@ -11,6 +11,7 @@
 import {
   collectTransferables,
   CORE_OPTION_UPDATE_KIND,
+  KEYING_UPDATE_KIND,
   CoreProxyError,
   createCoreError,
   FLUSH_SCSI_KIND,
@@ -1082,6 +1083,14 @@ export class WorkerCoreProxy implements LibretroHostProxy {
   setCoreOptionLive(key: string, value: string): void {
     if (this.disposed || this.failed) return;
     this.worker.postMessage({ kind: CORE_OPTION_UPDATE_KIND, key, value });
+  }
+
+  /** スーパーインポーズのキーイング更新。setCoreOptionLive と同じ fire-and-forget。 */
+  setKeyingLive(
+    keying: { mode: 'exact-black' | 'luma'; threshold: number; softness: number } | null,
+  ): void {
+    if (this.disposed || this.failed) return;
+    this.worker.postMessage({ kind: KEYING_UPDATE_KIND, keying });
   }
 
   /** SCSI(OPFS)の明示flush依頼(取りこぼしの窓の是正)。sendMouseTrackResyncと同じ扱いの

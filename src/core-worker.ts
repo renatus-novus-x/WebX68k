@@ -68,6 +68,7 @@ import {
   createCoreError,
   CoreProxyError,
   isCoreOptionUpdateMessage,
+  isKeyingUpdateMessage,
   isFlushScsiMessage,
   isHostFsAttachMessage,
   isHostFsDebugInjectUnknownMessage,
@@ -261,6 +262,9 @@ const ctx = self as unknown as WorkerGlobalLike;
 let proxy: LocalCoreProxy | null = null;
 /** readDiskAccess/avInfo等の同期的な読み出しに使う実体。initialize完了後にのみ非null。 */
 let host: LibretroHost | null = null;
+// スーパーインポーズのキーイング。host 生成前に届いた分は保持して生成時に適用する。
+let pendingKeying: { mode: 'exact-black' | 'luma'; threshold: number; softness: number } | null =
+  null;
 /** HostFS(feature/hostfs) P2a #3: mode==='real'のときだけattach/detachが入る。 */
 let hostFsBridge: ReturnType<typeof installHostFsBridge> | null = null;
 /**
@@ -873,6 +877,7 @@ async function handleInitialize(
     resetPendingAudio();
     const newHost = new LibretroHost(scratchCanvas as unknown as HTMLCanvasElement, pushAudioSamples);
     if (videoHidden) newHost.setVideoHidden(true);
+    newHost.setKeying(pendingKeying);
     newHost.audioMuted = unlimitedActive;
     newHost.acquireVideoBuffer = (width, height) => {
       if (pendingVideo) framePool.release(pendingVideo);
@@ -1332,6 +1337,11 @@ ctx.onmessage = (ev) => {
   // 届いても無視してよい(次回のinitialize時にInitPayload.optionsが最新値を渡すため)。
   if (isCoreOptionUpdateMessage(data)) {
     host?.setCoreOption(data.key, data.value);
+    return;
+  }
+  if (isKeyingUpdateMessage(data)) {
+    pendingKeying = data.keying;
+    host?.setKeying(data.keying);
     return;
   }
   // SCSI(OPFS)の明示flush依頼(取りこぼしの窓の是正)。同じく低頻度の専用メッセージ。
