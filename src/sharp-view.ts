@@ -86,7 +86,9 @@ export class SharpView {
     canvas.hidden = true;
     stageEl.appendChild(canvas);
     this.canvas = canvas;
-    const ctx = canvas.getContext('2d', { alpha: false });
+    // alpha:true が必須。alpha:false だとスーパーインポーズで透明化した
+    // #screen の画素が黒で潰れ、背景が透けなくなる。
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) throw new Error('2D コンテキストの取得に失敗しました(#screen-sharp)');
     this.ctx = ctx;
   }
@@ -137,6 +139,8 @@ export class SharpView {
     if (this.canvas.hidden) return;
     if (this.source.width === 0 || this.source.height === 0) return;
     this.ctx.imageSmoothingEnabled = false;
+    // 透明部分を持つ source を重ね描きすると前フレームが残るため毎回消す。
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.ctx.drawImage(
       this.source,
       0,

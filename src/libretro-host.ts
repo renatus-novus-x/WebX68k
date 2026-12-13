@@ -6,7 +6,7 @@ import {
   keyRepeatIntervalMsFromSramValue,
 } from './key-repeat';
 import { RETROK_TO_SCANCODE } from './keyboard';
-import { buildRgb565Lut } from './rgb565';
+import { buildRgb565Lut, type KeyingOptions } from './rgb565';
 import {
   extractTextScreenFromCore,
   MINIMUM_ANK_CGROM_SIZE,
@@ -407,6 +407,10 @@ export class LibretroHost {
   private joyState: [number, number] = [0, 0];
 
   private imageData: ImageData | null = null;
+  // スーパーインポーズ用キーイング。null=従来どおり全画素不透明。
+  // 表はインスタンスごとに持つ(メイン/Worker どちらの LibretroHost でも同じ経路)。
+  private keying: KeyingOptions | null = null;
+  private keyedLut: Uint32Array | null = null;
   private imageData32: Uint32Array | null = null;
   private lastWidth = 0;
   private lastHeight = 0;
@@ -1133,6 +1137,20 @@ export class LibretroHost {
     this.videoSkip = skip;
   }
 
+  /**
+   * スーパーインポーズのキーイングを設定する(null で解除)。
+   * 変換表を作り直すだけで、フレームごとの変換ループは変わらない。
+   * 次のフレームから反映される(ポーズ中は再描画されない点に注意)。
+   */
+  get currentKeying(): KeyingOptions | null {
+    return this.keying;
+  }
+
+  setKeying(keying: KeyingOptions | null): void {
+    this.keying = keying;
+    this.keyedLut = keying ? buildRgb565Lut(LITTLE_ENDIAN, keying) : null;
+  }
+
   private handleVideoRefresh(data: number, width: number, height: number, pitch: number): void {
     const changed = this.mod._webx68k_video_changed?.() ?? 1;
     this.videoPending ||= !!changed || (data !== 0 && data !== this.lastVideoPointer) || width !== this.lastWidth || height !== this.lastHeight;
@@ -1203,7 +1221,7 @@ export class LibretroHost {
     if (!out32) return;
 
     if (!rgb565Lut) rgb565Lut = buildRgb565Lut(LITTLE_ENDIAN);
-    const lut = rgb565Lut;
+    const lut = this.keyedLut ?? rgb565Lut;
 
     const convertStartAtMs = probing ? performance.now() : 0;
 
