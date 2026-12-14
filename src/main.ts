@@ -245,7 +245,6 @@ import {
   loadSuperimposeSettings,
   saveSuperimposeSettings,
   type SuperimposeSettings,
-  type SuperimposeSourceKind,
 } from './superimpose';
 import type { KeyingMode } from './rgb565';
 
@@ -285,13 +284,14 @@ const sharpView = new SharpView(stageEl, canvas);
 // --- スーパーインポーズ ---
 // 前景のキーイングは LibretroHost の変換表(src/rgb565.ts)に焼き込み、
 // 背景は .stage 内の DOM レイヤ(src/superimpose.ts)に置く。
-// ?superimpose=1 で内蔵デモ背景を有効化して開ける(共有URL用、保存はしない)。
+// ?superimpose=1 で有効化して開ける(共有URL用、保存はしない。背景の窓は
+// ピッカーのユーザー操作が要るため、開いた後に設定から選ぶ)。
 const superimposeBg = new SuperimposeBackground(stageEl, canvas);
 superimposeBg.onStreamEnded = () => showToast(t('settingsSuperimposeCaptureEnded'), 8000);
 let superimposeSettings: SuperimposeSettings = loadSuperimposeSettings();
 const superimposeUrlParam = new URLSearchParams(location.search).get('superimpose');
 if (superimposeUrlParam === '1') {
-  superimposeSettings = { ...superimposeSettings, enabled: true, source: 'demo' };
+  superimposeSettings = { ...superimposeSettings, enabled: true };
 }
 const cropParam = new URLSearchParams(location.search).get('crop');
 if (cropParam) {
@@ -309,16 +309,9 @@ function applySuperimpose(save = true): void {
   if (save) saveSuperimposeSettings(superimposeSettings);
 }
 
-async function setSuperimposeSource(kind: SuperimposeSourceKind): Promise<void> {
-  superimposeSettings.source = kind;
+async function pickSuperimposeWindow(): Promise<void> {
   try {
-    if (kind === 'demo') superimposeBg.showDemo();
-    else if (kind === 'display') await superimposeBg.showDisplayCapture();
-    else if (kind === 'camera') await superimposeBg.showCamera();
-    else if (kind === 'embed' && superimposeSettings.embedUrl) {
-      superimposeBg.showEmbed(superimposeSettings.embedUrl);
-    }
-    // 'file' はファイル選択の change で入れる。
+    await superimposeBg.showDisplayCapture();
   } catch {
     showToast(t('settingsSuperimposeFailed'), 8000);
   }
@@ -5523,11 +5516,6 @@ cfgBootDevice.addEventListener('change', () => {
 
 // スーパーインポーズ設定 UI の配線。
 const cfgSuperimposeEnabled = document.getElementById('cfg-superimpose-enabled') as HTMLInputElement;
-const cfgSuperimposeSource = document.getElementById('cfg-superimpose-source') as HTMLSelectElement;
-const cfgSuperimposeFile = document.getElementById('cfg-superimpose-file') as HTMLInputElement;
-const superimposeEmbedRow = document.getElementById('superimpose-embed-row') as HTMLDivElement;
-const cfgSuperimposeEmbedUrl = document.getElementById('cfg-superimpose-embed-url') as HTMLInputElement;
-const cfgSuperimposeEmbedApply = document.getElementById('cfg-superimpose-embed-apply') as HTMLButtonElement;
 const cfgSuperimposeMode = document.getElementById('cfg-superimpose-mode') as HTMLSelectElement;
 const cfgSuperimposeThreshold = document.getElementById('cfg-superimpose-threshold') as HTMLInputElement;
 const cfgSuperimposeSoftness = document.getElementById('cfg-superimpose-softness') as HTMLInputElement;
@@ -5546,17 +5534,11 @@ const cfgSuperimposeCropReset = document.getElementById(
 
 function syncSuperimposeUi(): void {
   cfgSuperimposeEnabled.checked = superimposeSettings.enabled;
-  cfgSuperimposeSource.value = superimposeSettings.source;
-  cfgSuperimposeFile.hidden = superimposeSettings.source !== 'file';
-  superimposeEmbedRow.hidden = superimposeSettings.source !== 'embed';
-  cfgSuperimposeEmbedUrl.value = superimposeSettings.embedUrl;
   cfgSuperimposeMode.value = superimposeSettings.keying.mode;
   cfgSuperimposeThreshold.value = String(superimposeSettings.keying.threshold);
   cfgSuperimposeSoftness.value = String(superimposeSettings.keying.softness);
   cfgSuperimposeBrightness.value = String(superimposeSettings.brightness);
   cfgSuperimposeFit.value = superimposeSettings.fit;
-  cfgSuperimposePick.hidden =
-    superimposeSettings.source !== 'display' && superimposeSettings.source !== 'camera';
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     cfgSuperimposeCrop[side].value = String(superimposeSettings.crop[side]);
     document.getElementById(`superimpose-crop-${side}-value`)!.textContent =
@@ -5573,27 +5555,8 @@ function syncSuperimposeUi(): void {
 cfgSuperimposeEnabled.addEventListener('change', () => {
   superimposeSettings.enabled = cfgSuperimposeEnabled.checked;
   if (superimposeSettings.enabled && !superimposeBg.mediaElement) {
-    void setSuperimposeSource(superimposeSettings.source);
+    void pickSuperimposeWindow();
   }
-  applySuperimpose();
-});
-cfgSuperimposeSource.addEventListener('change', () => {
-  const kind = cfgSuperimposeSource.value as SuperimposeSourceKind;
-  superimposeSettings.source = kind;
-  syncSuperimposeUi();
-  if (kind !== 'file') void setSuperimposeSource(kind);
-  else applySuperimpose();
-});
-cfgSuperimposeFile.addEventListener('change', () => {
-  const file = cfgSuperimposeFile.files?.[0];
-  if (file) {
-    superimposeBg.showFile(file);
-    applySuperimpose();
-  }
-});
-cfgSuperimposeEmbedApply.addEventListener('click', () => {
-  superimposeSettings.embedUrl = cfgSuperimposeEmbedUrl.value;
-  if (superimposeSettings.embedUrl) superimposeBg.showEmbed(superimposeSettings.embedUrl);
   applySuperimpose();
 });
 cfgSuperimposeMode.addEventListener('change', () => {
@@ -5623,9 +5586,9 @@ for (const side of ['top', 'right', 'bottom', 'left'] as const) {
   });
 }
 cfgSuperimposePick.addEventListener('click', () => {
-  // 同じソースの選び直し用。select の change では再選択できないため専用ボタンにする。
-  const kind = superimposeSettings.source === 'camera' ? 'camera' : 'display';
-  void setSuperimposeSource(kind);
+  superimposeSettings.enabled = true;
+  syncSuperimposeUi();
+  void pickSuperimposeWindow();
 });
 cfgSuperimposeCropReset.addEventListener('click', () => {
   superimposeSettings.crop = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -5633,11 +5596,9 @@ cfgSuperimposeCropReset.addEventListener('click', () => {
   applySuperimpose();
 });
 syncSuperimposeUi();
-if (superimposeSettings.enabled) {
-  void setSuperimposeSource(superimposeSettings.source);
-} else {
-  applySuperimpose(false);
-}
+// キャプチャの許可は永続化されないため、起動時はキーイングだけ有効化し、
+// 背景の窓は設定の「ウィンドウを選ぶ」から選び直す。
+applySuperimpose(false);
 
 function openSettingsDialog(): void {
   settingsBackdrop.classList.remove('hidden');
@@ -5808,12 +5769,6 @@ function applyDocumentStrings(): void {
   document.getElementById('settings-superimpose-note')!.textContent = t('settingsSuperimposeNote');
   document.getElementById('settings-superimpose-enabled-label')!.textContent = t('settingsSuperimposeEnabled');
   document.getElementById('settings-superimpose-source-label')!.textContent = t('settingsSuperimposeSource');
-  document.getElementById('superimpose-source-demo')!.textContent = t('settingsSuperimposeSourceDemo');
-  document.getElementById('superimpose-source-file')!.textContent = t('settingsSuperimposeSourceFile');
-  document.getElementById('superimpose-source-embed')!.textContent = t('settingsSuperimposeSourceEmbed');
-  document.getElementById('superimpose-source-display')!.textContent = t('settingsSuperimposeSourceDisplay');
-  document.getElementById('superimpose-source-camera')!.textContent = t('settingsSuperimposeSourceCamera');
-  cfgSuperimposeEmbedApply.textContent = t('settingsSuperimposeEmbedApply');
   document.getElementById('settings-superimpose-mode-label')!.textContent = t('settingsSuperimposeMode');
   document.getElementById('superimpose-mode-luma')!.textContent = t('settingsSuperimposeModeLuma');
   document.getElementById('superimpose-mode-exact')!.textContent = t('settingsSuperimposeModeExact');
@@ -8023,27 +7978,12 @@ function saveScreenshot(): void {
   tmp.height = src.height;
   const ctx = tmp.getContext('2d');
   if (!ctx) return;
-  // スーパーインポーズ中は、読み戻せる背景(動画/画像/canvas)だけ合成する。
-  // iframe 背景は同一オリジン制限で読み戻せないため前景のみ(透明PNG)になる。
+  // スーパーインポーズ中は背景キャプチャも合成する。
   const bgMedia = superimposeSettings.enabled ? superimposeBg.mediaElement : null;
-  if (
-    bgMedia instanceof HTMLVideoElement ||
-    bgMedia instanceof HTMLImageElement ||
-    bgMedia instanceof HTMLCanvasElement
-  ) {
+  if (bgMedia && bgMedia.videoWidth > 0) {
     try {
-      const intrinsicW =
-        bgMedia instanceof HTMLVideoElement
-          ? bgMedia.videoWidth
-          : bgMedia instanceof HTMLImageElement
-            ? bgMedia.naturalWidth
-            : bgMedia.width;
-      const intrinsicH =
-        bgMedia instanceof HTMLVideoElement
-          ? bgMedia.videoHeight
-          : bgMedia instanceof HTMLImageElement
-            ? bgMedia.naturalHeight
-            : bgMedia.height;
+      const intrinsicW = bgMedia.videoWidth;
+      const intrinsicH = bgMedia.videoHeight;
       const { top, right, bottom, left } = superimposeSettings.crop;
       ctx.filter = `brightness(${superimposeSettings.brightness})`;
       ctx.drawImage(
@@ -8059,7 +7999,7 @@ function saveScreenshot(): void {
       );
       ctx.filter = 'none';
     } catch {
-      // CORS で汚染された背景は諦めて前景だけ保存する。
+      // 読み戻せない背景は諦めて前景だけ保存する。
     }
   }
   ctx.drawImage(src, 0, 0);

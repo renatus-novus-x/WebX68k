@@ -56,7 +56,6 @@ describe('buildRgb565Lut', () => {
 });
 
 import { keyingAlpha } from '../src/rgb565.ts';
-import { toEmbedUrl } from '../src/superimpose.ts';
 
 describe('キーイング付き LUT', () => {
   const alphaOf = (lut: Uint32Array, px: number) => (lut[px] >>> 24) & 0xff; // LE 前提
@@ -86,13 +85,6 @@ describe('キーイング付き LUT', () => {
     }
   });
 
-  it('toEmbedUrl: YouTube watch URL を埋め込み URL に変換する', () => {
-    expect(toEmbedUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toContain(
-      'youtube-nocookie.com/embed/dQw4w9WgXcQ',
-    );
-    expect(toEmbedUrl('https://youtu.be/dQw4w9WgXcQ?t=3')).toContain('/embed/dQw4w9WgXcQ');
-    expect(toEmbedUrl('https://example.com/page')).toBe('https://example.com/page');
-  });
 });
 
 import { cropTransform } from '../src/superimpose.ts';

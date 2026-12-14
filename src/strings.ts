@@ -236,12 +236,6 @@ interface Dict {
   settingsSuperimposeNote(): string;
   settingsSuperimposeEnabled(): string;
   settingsSuperimposeSource(): string;
-  settingsSuperimposeSourceDemo(): string;
-  settingsSuperimposeSourceFile(): string;
-  settingsSuperimposeSourceEmbed(): string;
-  settingsSuperimposeSourceDisplay(): string;
-  settingsSuperimposeSourceCamera(): string;
-  settingsSuperimposeEmbedApply(): string;
   settingsSuperimposeMode(): string;
   settingsSuperimposeModeLuma(): string;
   settingsSuperimposeModeExact(): string;
@@ -797,15 +791,9 @@ const STRINGS: Record<Lang, Dict> = {
     settingsClose: () => '閉じる',
     settingsSuperimposeTitle: () => 'スーパーインポーズ',
     settingsSuperimposeNote: () =>
-      'ゲスト画面の黒い部分を透明にして、背景の映像を透かします。背景はこのページ内に置かれるため、動画ファイル・YouTube埋め込み・画面キャプチャ・カメラが使えます。',
+      'Makes the black parts of the guest screen transparent so a chosen window shows through: a video player, a streaming tab, demo_earth, and so on.',
     settingsSuperimposeEnabled: () => '有効にする',
     settingsSuperimposeSource: () => '背景',
-    settingsSuperimposeSourceDemo: () => '内蔵デモ(地球)',
-    settingsSuperimposeSourceFile: () => 'ファイル(動画/画像)',
-    settingsSuperimposeSourceEmbed: () => '埋め込みURL(YouTube等)',
-    settingsSuperimposeSourceDisplay: () => '画面/ウィンドウをキャプチャ',
-    settingsSuperimposeSourceCamera: () => 'カメラ',
-    settingsSuperimposeEmbedApply: () => '適用',
     settingsSuperimposeMode: () => 'キー方式',
     settingsSuperimposeModeLuma: () => '輝度キー',
     settingsSuperimposeModeExact: () => '完全な黒のみ',
@@ -1264,12 +1252,6 @@ const STRINGS: Record<Lang, Dict> = {
       'Makes the black parts of the guest screen transparent so a background shows through. The background lives inside this page: a video file, a YouTube embed, screen capture, or a camera.',
     settingsSuperimposeEnabled: () => 'Enable',
     settingsSuperimposeSource: () => 'Background',
-    settingsSuperimposeSourceDemo: () => 'Built-in demo (Earth)',
-    settingsSuperimposeSourceFile: () => 'File (video/image)',
-    settingsSuperimposeSourceEmbed: () => 'Embed URL (YouTube etc.)',
-    settingsSuperimposeSourceDisplay: () => 'Capture screen/window',
-    settingsSuperimposeSourceCamera: () => 'Camera',
-    settingsSuperimposeEmbedApply: () => 'Apply',
     settingsSuperimposeMode: () => 'Key mode',
     settingsSuperimposeModeLuma: () => 'Luma key',
     settingsSuperimposeModeExact: () => 'Exact black only',

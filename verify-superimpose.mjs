@@ -1,4 +1,5 @@
-// 試作検証: dist を配信し、Human68k 起動+スーパーインポーズ(内蔵デモ)で撮影する。
+// 試作検証: dist を配信し、Human68k 起動+スーパーインポーズ有効化で
+// ゲスト canvas の透明化を確認する(背景の窓キャプチャは実デスクトップ要)。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
