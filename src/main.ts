@@ -287,7 +287,12 @@ const sharpView = new SharpView(stageEl, canvas);
 // ?superimpose=1 で有効化して開ける(共有URL用、保存はしない。背景の窓は
 // ピッカーのユーザー操作が要るため、開いた後に設定から選ぶ)。
 const superimposeBg = new SuperimposeBackground(stageEl, canvas);
-superimposeBg.onStreamEnded = () => showToast(t('settingsSuperimposeCaptureEnded'), 8000);
+superimposeBg.onStreamEnded = () => {
+  // 共有停止・背景窓を閉じた場合は凍った最終フレームを残さず通常表示へ戻す。
+  superimposeBg.clear();
+  applySuperimpose();
+  showToast(t('settingsSuperimposeCaptureEnded'), 8000);
+};
 let superimposeSettings: SuperimposeSettings = loadSuperimposeSettings();
 const superimposeUrlParam = new URLSearchParams(location.search).get('superimpose');
 if (superimposeUrlParam === '1') {
@@ -299,12 +304,21 @@ if (cropParam) {
   superimposeSettings.crop = { top, right, bottom, left };
 }
 
+/**
+ * 実際にキーイングを効かせる条件。有効化されていても背景の窓が未選択
+ * (再読み込み直後・ピッカーをキャンセルした直後など)の間は通常の黒背景で
+ * 表示し、ページの地色が黒部分から透けて見える状態にしない。
+ */
+function superimposeKeying() {
+  return superimposeSettings.enabled && superimposeBg.mediaElement
+    ? superimposeSettings.keying
+    : null;
+}
+
 function applySuperimpose(save = true): void {
-  stageEl.classList.toggle('superimpose-on', superimposeSettings.enabled);
-  host?.setKeying(superimposeSettings.enabled ? superimposeSettings.keying : null);
-  workerCoreProxy?.setKeyingLive(
-    superimposeSettings.enabled ? superimposeSettings.keying : null,
-  );
+  stageEl.classList.toggle('superimpose-on', superimposeKeying() !== null);
+  host?.setKeying(superimposeKeying());
+  workerCoreProxy?.setKeyingLive(superimposeKeying());
   superimposeBg.apply(superimposeSettings);
   if (save) saveSuperimposeSettings(superimposeSettings);
 }
@@ -4665,7 +4679,7 @@ async function bootWorkerCore(): Promise<void> {
   const proxy = new WorkerCoreProxy();
   workerCoreProxy = proxy;
   proxy.setVideoHidden(document.visibilityState === 'hidden');
-  proxy.setKeyingLive(superimposeSettings.enabled ? superimposeSettings.keying : null);
+  proxy.setKeyingLive(superimposeKeying());
   coreProxy = proxy;
 
   // DEV専用の計測プローブ応答(workerTickProbeRead()参照)。以前のpending readはこの
@@ -5008,7 +5022,7 @@ async function bootCore(): Promise<void> {
   // 毎フレームの putImageData 直後に#screen-sharpを描き直す(present()は軽量なdrawImage
   // 1回なので、rescale()と違って解像度変化の有無に関わらず呼んでよい)。
   host.onFramePresented = () => sharpView.present();
-  host.setKeying(superimposeSettings.enabled ? superimposeSettings.keying : null);
+  host.setKeying(superimposeKeying());
   // 2026-08-31追記(コーディネータ指摘への対応、手順9): 以前はここで文字列リテラルを
   // 直接setCoreOption()へ渡していたが、Worker経路(bootWorkerCore())側は同じ値の
   // つもりで別々に組み立てたオブジェクトを渡しており、実際に px68k_cpuspeed が
@@ -5557,6 +5571,10 @@ cfgSuperimposeEnabled.addEventListener('change', () => {
   if (superimposeSettings.enabled && !superimposeBg.mediaElement) {
     void pickSuperimposeWindow();
   }
+  if (!superimposeSettings.enabled) {
+    // 無効化したらキャプチャも止める(共有中表示を残さない)。
+    superimposeBg.clear();
+  }
   applySuperimpose();
 });
 cfgSuperimposeMode.addEventListener('change', () => {
@@ -5596,8 +5614,8 @@ cfgSuperimposeCropReset.addEventListener('click', () => {
   applySuperimpose();
 });
 syncSuperimposeUi();
-// キャプチャの許可は永続化されないため、起動時はキーイングだけ有効化し、
-// 背景の窓は設定の「ウィンドウを選ぶ」から選び直す。
+// キャプチャの許可は永続化されないため、起動時は背景未選択のまま通常表示し、
+// 背景の窓は設定の「ウィンドウを選ぶ」から選び直す(選んだ時点でキーイング開始)。
 applySuperimpose(false);
 
 function openSettingsDialog(): void {
