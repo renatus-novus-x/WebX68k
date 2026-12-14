@@ -1,5 +1,7 @@
-// 試作検証: dist を配信し、Human68k 起動+スーパーインポーズ有効化で
-// ゲスト canvas の透明化を確認する(背景の窓キャプチャは実デスクトップ要)。
+// 試作検証: dist を配信し、Human68k 起動後に背景窓キャプチャを選び、
+// ゲスト canvas の透明化と背景合成を確認する。
+// 実デスクトップのピッカーは使えないため、getDisplayMedia を合成 canvas の
+// captureStream で差し替える(ピッカー自体の確認は実機で行う)。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,45 +35,86 @@ await page.setViewport({ width: 1280, height: 960 });
 page.on('console', (m) => { if (m.type() === 'error') console.log('[console]', m.text()); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 
+// 背景窓の代役: 青い地球風の合成映像を getDisplayMedia として返す。
+await page.evaluateOnNewDocument(() => {
+  const c = document.createElement('canvas');
+  c.width = 960; c.height = 720;
+  const x = c.getContext('2d');
+  let t = 0;
+  const draw = () => {
+    t += 1;
+    const g = x.createLinearGradient(0, 0, 0, 720);
+    g.addColorStop(0, '#06204a'); g.addColorStop(1, '#0a4d8f');
+    x.fillStyle = g; x.fillRect(0, 0, 960, 720);
+    x.fillStyle = '#2e8b57';
+    x.beginPath(); x.arc(480 + Math.sin(t / 30) * 60, 360, 210, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff';
+    for (let i = 0; i < 60; i++) x.fillRect((i * 173) % 960, (i * 97) % 720, 2, 2);
+  };
+  draw();
+  setInterval(draw, 100);
+  const stream = c.captureStream(30);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: { getDisplayMedia: async () => stream },
+    configurable: true,
+  });
+});
+
 const crop = process.env.CROP ? `&crop=${process.env.CROP}` : '';
 await page.goto(`http://127.0.0.1:${port}/?system=1&run=1&superimpose=1${crop}`, { waitUntil: 'load' });
-// Human68k のプロンプトが出るまで待つ(テキスト画面ダンプが読めるようになるまで+余裕)
+// Human68k の起動文字(明るい画素)が出るまで待つ
 for (let i = 0; i < 30; i++) {
   await new Promise((r) => setTimeout(r, 2000));
-  const opaque = await page.evaluate(() => {
+  const bright = await page.evaluate(() => {
     const c = document.getElementById('screen');
     const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
     let n = 0;
-    for (let j = 3; j < d.length; j += 16) if (d[j] === 255) n++;
+    for (let j = 0; j < d.length; j += 16) if (d[j] + d[j + 1] + d[j + 2] > 300) n++;
     return n;
   });
-  console.log(`poll ${i}: opaque(sampled)=${opaque}`);
-  if (opaque > 200) break;
+  console.log(`poll ${i}: bright(sampled)=${bright}`);
+  if (bright > 200) break;
 }
 
-const stats = await page.evaluate(() => {
-  const canvas = document.getElementById('screen');
-  const ctx = canvas.getContext('2d');
-  const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  let transparent = 0, opaque = 0, semi = 0;
-  for (let i = 3; i < d.length; i += 4) {
-    if (d[i] === 0) transparent++;
-    else if (d[i] === 255) opaque++;
-    else semi++;
-  }
-  const bg = document.getElementById('superimpose-bg');
-  const sharp = document.getElementById('screen-sharp');
-  return {
-    canvas: [canvas.width, canvas.height],
-    transparent, opaque, semi,
-    total: canvas.width * canvas.height,
-    bgHidden: bg?.hidden, bgChild: bg?.firstElementChild?.tagName,
-    stageClass: document.querySelector('.stage')?.className,
-    sharpHidden: sharp?.hidden,
-    bgTransform: bg?.firstElementChild?.style.transform,
-  };
-});
-console.log(JSON.stringify(stats, null, 2));
+async function collectStats(label) {
+  const stats = await page.evaluate(() => {
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let transparent = 0, opaque = 0, semi = 0;
+    for (let i = 3; i < d.length; i += 4) {
+      if (d[i] === 0) transparent++;
+      else if (d[i] === 255) opaque++;
+      else semi++;
+    }
+    const bg = document.getElementById('superimpose-bg');
+    const sharp = document.getElementById('screen-sharp');
+    return {
+      canvas: [canvas.width, canvas.height],
+      transparent, opaque, semi,
+      total: canvas.width * canvas.height,
+      bgHidden: bg?.hidden, bgChild: bg?.firstElementChild?.tagName,
+      stageClass: document.querySelector('.stage')?.className,
+      sharpHidden: sharp?.hidden,
+      bgTransform: bg?.firstElementChild?.style.transform,
+    };
+  });
+  console.log(label, JSON.stringify(stats));
+  return stats;
+}
+
+// 背景未選択の間はキーイングされず通常表示(透明画素なし)であること
+const before = await collectStats('before-pick');
+
+// 設定から「ウィンドウを選ぶ」(差し替え済み getDisplayMedia が即座に返す)
+await page.evaluate(() => document.getElementById('btn-settings')?.click());
+await new Promise((r) => setTimeout(r, 400));
+await page.evaluate(() => document.getElementById('cfg-superimpose-pick')?.click());
+await new Promise((r) => setTimeout(r, 800));
+await page.evaluate(() => document.getElementById('settings-close')?.click());
+await new Promise((r) => setTimeout(r, 1500));
+
+const after = await collectStats('after-pick');
 await page.screenshot({ path: path.join(import.meta.dirname, process.env.SHOT ?? 'superimpose-demo.png') });
 
 // 設定ダイアログも撮影する
@@ -79,5 +122,10 @@ await page.evaluate(() => document.getElementById('btn-settings')?.click());
 await new Promise((r) => setTimeout(r, 600));
 await page.screenshot({ path: path.join(import.meta.dirname, 'superimpose-settings.png') });
 
+const ok = before.transparent === 0 && after.transparent > after.total * 0.9
+  && after.bgHidden === false && after.bgChild === 'VIDEO';
+console.log(ok ? 'VERIFY OK' : 'VERIFY FAILED');
+
 await browser.close();
 server.close();
+process.exit(ok ? 0 : 1);
