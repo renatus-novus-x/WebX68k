@@ -139,7 +139,9 @@ export class SuperimposeBackground {
    */
   async showDisplayCapture(): Promise<void> {
     const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'window' },
+      // cursor:'never' で、キャプチャ映像にマウスポインタを焼き込まない
+      // (手前の実ポインタと二重に映るのを防ぐ)。
+      video: { displaySurface: 'window', cursor: 'never' },
       audio: false,
       // Chrome 拡張: 自タブを候補から除外(合わせ鏡防止)。非対応ブラウザは無視する。
       selfBrowserSurface: 'exclude',
