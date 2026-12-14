@@ -263,8 +263,7 @@ let proxy: LocalCoreProxy | null = null;
 /** readDiskAccess/avInfo等の同期的な読み出しに使う実体。initialize完了後にのみ非null。 */
 let host: LibretroHost | null = null;
 // スーパーインポーズのキーイング。host 生成前に届いた分は保持して生成時に適用する。
-let pendingKeying: { mode: 'exact-black' | 'luma'; threshold: number; softness: number } | null =
-  null;
+let pendingKeying = false;
 /** HostFS(feature/hostfs) P2a #3: mode==='real'のときだけattach/detachが入る。 */
 let hostFsBridge: ReturnType<typeof installHostFsBridge> | null = null;
 /**

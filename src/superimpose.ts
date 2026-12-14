@@ -11,8 +11,6 @@
  * 保護のため黒くキャプチャされる場合を除き通常どおり表示される。
  */
 
-import type { KeyingOptions } from './rgb565';
-
 export type SuperimposeFit = 'cover' | 'contain' | 'fill';
 
 /** 背景の切り取り量(各辺から何%削るか)。窓キャプチャのタイトルバー除去などに使う。 */
@@ -47,7 +45,6 @@ export function cropTransform(crop: SuperimposeCrop): string {
 
 export interface SuperimposeSettings {
   enabled: boolean;
-  keying: KeyingOptions;
   /** 背景の明るさ 0..1(CSS filter: brightness)。 */
   brightness: number;
   fit: SuperimposeFit;
@@ -56,7 +53,6 @@ export interface SuperimposeSettings {
 
 export const DEFAULT_SUPERIMPOSE: SuperimposeSettings = {
   enabled: false,
-  keying: { mode: 'luma', threshold: 0.03, softness: 0.04 },
   brightness: 1,
   fit: 'cover',
   crop: { ...DEFAULT_CROP },
@@ -65,11 +61,7 @@ export const DEFAULT_SUPERIMPOSE: SuperimposeSettings = {
 const STORAGE_KEY = 'webx68k.superimpose';
 
 function cloneDefault(): SuperimposeSettings {
-  return {
-    ...DEFAULT_SUPERIMPOSE,
-    keying: { ...DEFAULT_SUPERIMPOSE.keying },
-    crop: { ...DEFAULT_CROP },
-  };
+  return { ...DEFAULT_SUPERIMPOSE, crop: { ...DEFAULT_CROP } };
 }
 
 /** 保存済み設定を読む。キャプチャ自体は許可が永続化されないため毎回選び直す。 */
@@ -78,10 +70,11 @@ export function loadSuperimposeSettings(): SuperimposeSettings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return cloneDefault();
     const parsed = JSON.parse(raw) as Partial<SuperimposeSettings>;
+    // 旧版の保存値に残る keying / source 等の余分なキーは拾わない。
     return {
-      ...DEFAULT_SUPERIMPOSE,
-      ...parsed,
-      keying: { ...DEFAULT_SUPERIMPOSE.keying, ...(parsed.keying ?? {}) },
+      enabled: parsed.enabled ?? DEFAULT_SUPERIMPOSE.enabled,
+      brightness: parsed.brightness ?? DEFAULT_SUPERIMPOSE.brightness,
+      fit: parsed.fit ?? DEFAULT_SUPERIMPOSE.fit,
       crop: { ...DEFAULT_CROP, ...(parsed.crop ?? {}) },
     };
   } catch {

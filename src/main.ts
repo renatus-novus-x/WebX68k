@@ -246,7 +246,6 @@ import {
   saveSuperimposeSettings,
   type SuperimposeSettings,
 } from './superimpose';
-import type { KeyingMode } from './rgb565';
 
 const canvas = document.getElementById('screen') as HTMLCanvasElement;
 const bootOverlay = document.getElementById('boot-overlay') as HTMLDivElement;
@@ -309,14 +308,12 @@ if (cropParam) {
  * (再読み込み直後・ピッカーをキャンセルした直後など)の間は通常の黒背景で
  * 表示し、ページの地色が黒部分から透けて見える状態にしない。
  */
-function superimposeKeying() {
-  return superimposeSettings.enabled && superimposeBg.mediaElement
-    ? superimposeSettings.keying
-    : null;
+function superimposeKeying(): boolean {
+  return superimposeSettings.enabled && superimposeBg.mediaElement !== null;
 }
 
 function applySuperimpose(save = true): void {
-  stageEl.classList.toggle('superimpose-on', superimposeKeying() !== null);
+  stageEl.classList.toggle('superimpose-on', superimposeKeying());
   host?.setKeying(superimposeKeying());
   workerCoreProxy?.setKeyingLive(superimposeKeying());
   superimposeBg.apply(superimposeSettings);
@@ -5530,9 +5527,6 @@ cfgBootDevice.addEventListener('change', () => {
 
 // スーパーインポーズ設定 UI の配線。
 const cfgSuperimposeEnabled = document.getElementById('cfg-superimpose-enabled') as HTMLInputElement;
-const cfgSuperimposeMode = document.getElementById('cfg-superimpose-mode') as HTMLSelectElement;
-const cfgSuperimposeThreshold = document.getElementById('cfg-superimpose-threshold') as HTMLInputElement;
-const cfgSuperimposeSoftness = document.getElementById('cfg-superimpose-softness') as HTMLInputElement;
 const cfgSuperimposeBrightness = document.getElementById('cfg-superimpose-brightness') as HTMLInputElement;
 const cfgSuperimposeFit = document.getElementById('cfg-superimpose-fit') as HTMLSelectElement;
 const cfgSuperimposeCrop = {
@@ -5548,9 +5542,6 @@ const cfgSuperimposeCropReset = document.getElementById(
 
 function syncSuperimposeUi(): void {
   cfgSuperimposeEnabled.checked = superimposeSettings.enabled;
-  cfgSuperimposeMode.value = superimposeSettings.keying.mode;
-  cfgSuperimposeThreshold.value = String(superimposeSettings.keying.threshold);
-  cfgSuperimposeSoftness.value = String(superimposeSettings.keying.softness);
   cfgSuperimposeBrightness.value = String(superimposeSettings.brightness);
   cfgSuperimposeFit.value = superimposeSettings.fit;
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
@@ -5558,10 +5549,6 @@ function syncSuperimposeUi(): void {
     document.getElementById(`superimpose-crop-${side}-value`)!.textContent =
       `${superimposeSettings.crop[side]}%`;
   }
-  document.getElementById('superimpose-threshold-value')!.textContent =
-    superimposeSettings.keying.threshold.toFixed(3);
-  document.getElementById('superimpose-softness-value')!.textContent =
-    superimposeSettings.keying.softness.toFixed(3);
   document.getElementById('superimpose-brightness-value')!.textContent =
     superimposeSettings.brightness.toFixed(2);
 }
@@ -5577,21 +5564,11 @@ cfgSuperimposeEnabled.addEventListener('change', () => {
   }
   applySuperimpose();
 });
-cfgSuperimposeMode.addEventListener('change', () => {
-  superimposeSettings.keying.mode = cfgSuperimposeMode.value as KeyingMode;
+cfgSuperimposeBrightness.addEventListener('input', () => {
+  superimposeSettings.brightness = Number(cfgSuperimposeBrightness.value);
+  syncSuperimposeUi();
   applySuperimpose();
 });
-for (const [input, apply] of [
-  [cfgSuperimposeThreshold, (v: number) => (superimposeSettings.keying.threshold = v)],
-  [cfgSuperimposeSoftness, (v: number) => (superimposeSettings.keying.softness = v)],
-  [cfgSuperimposeBrightness, (v: number) => (superimposeSettings.brightness = v)],
-] as const) {
-  input.addEventListener('input', () => {
-    apply(Number(input.value));
-    syncSuperimposeUi();
-    applySuperimpose();
-  });
-}
 cfgSuperimposeFit.addEventListener('change', () => {
   superimposeSettings.fit = cfgSuperimposeFit.value as SuperimposeSettings['fit'];
   applySuperimpose();
@@ -5787,11 +5764,6 @@ function applyDocumentStrings(): void {
   document.getElementById('settings-superimpose-note')!.textContent = t('settingsSuperimposeNote');
   document.getElementById('settings-superimpose-enabled-label')!.textContent = t('settingsSuperimposeEnabled');
   document.getElementById('settings-superimpose-source-label')!.textContent = t('settingsSuperimposeSource');
-  document.getElementById('settings-superimpose-mode-label')!.textContent = t('settingsSuperimposeMode');
-  document.getElementById('superimpose-mode-luma')!.textContent = t('settingsSuperimposeModeLuma');
-  document.getElementById('superimpose-mode-exact')!.textContent = t('settingsSuperimposeModeExact');
-  document.getElementById('settings-superimpose-threshold-label')!.textContent = t('settingsSuperimposeThreshold');
-  document.getElementById('settings-superimpose-softness-label')!.textContent = t('settingsSuperimposeSoftness');
   document.getElementById('settings-superimpose-brightness-label')!.textContent = t('settingsSuperimposeBrightness');
   document.getElementById('settings-superimpose-fit-label')!.textContent = t('settingsSuperimposeFit');
   document.getElementById('settings-superimpose-crop-label')!.textContent = t('settingsSuperimposeCrop');

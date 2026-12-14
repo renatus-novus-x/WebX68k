@@ -1086,9 +1086,7 @@ export class WorkerCoreProxy implements LibretroHostProxy {
   }
 
   /** スーパーインポーズのキーイング更新。setCoreOptionLive と同じ fire-and-forget。 */
-  setKeyingLive(
-    keying: { mode: 'exact-black' | 'luma'; threshold: number; softness: number } | null,
-  ): void {
+  setKeyingLive(keying: boolean): void {
     if (this.disposed || this.failed) return;
     this.worker.postMessage({ kind: KEYING_UPDATE_KIND, keying });
   }

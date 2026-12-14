@@ -6,7 +6,7 @@ import {
   keyRepeatIntervalMsFromSramValue,
 } from './key-repeat';
 import { RETROK_TO_SCANCODE } from './keyboard';
-import { buildRgb565Lut, type KeyingOptions } from './rgb565';
+import { buildRgb565Lut } from './rgb565';
 import {
   extractTextScreenFromCore,
   MINIMUM_ANK_CGROM_SIZE,
@@ -409,7 +409,7 @@ export class LibretroHost {
   private imageData: ImageData | null = null;
   // スーパーインポーズ用キーイング。null=従来どおり全画素不透明。
   // 表はインスタンスごとに持つ(メイン/Worker どちらの LibretroHost でも同じ経路)。
-  private keying: KeyingOptions | null = null;
+  private keying = false;
   private keyedLut: Uint32Array | null = null;
   private imageData32: Uint32Array | null = null;
   private lastWidth = 0;
@@ -1138,17 +1138,17 @@ export class LibretroHost {
   }
 
   /**
-   * スーパーインポーズのキーイングを設定する(null で解除)。
+   * スーパーインポーズのキーイング(完全な黒を透明化)を設定する。
    * 変換表を作り直すだけで、フレームごとの変換ループは変わらない。
    * 次のフレームから反映される(ポーズ中は再描画されない点に注意)。
    */
-  get currentKeying(): KeyingOptions | null {
+  get currentKeying(): boolean {
     return this.keying;
   }
 
-  setKeying(keying: KeyingOptions | null): void {
-    this.keying = keying;
-    this.keyedLut = keying ? buildRgb565Lut(LITTLE_ENDIAN, keying) : null;
+  setKeying(enabled: boolean): void {
+    this.keying = enabled;
+    this.keyedLut = enabled ? buildRgb565Lut(LITTLE_ENDIAN, true) : null;
   }
 
   private handleVideoRefresh(data: number, width: number, height: number, pitch: number): void {

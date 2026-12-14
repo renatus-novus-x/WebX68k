@@ -236,11 +236,6 @@ interface Dict {
   settingsSuperimposeNote(): string;
   settingsSuperimposeEnabled(): string;
   settingsSuperimposeSource(): string;
-  settingsSuperimposeMode(): string;
-  settingsSuperimposeModeLuma(): string;
-  settingsSuperimposeModeExact(): string;
-  settingsSuperimposeThreshold(): string;
-  settingsSuperimposeSoftness(): string;
   settingsSuperimposeBrightness(): string;
   settingsSuperimposeFit(): string;
   settingsSuperimposeFailed(): string;
@@ -794,11 +789,6 @@ const STRINGS: Record<Lang, Dict> = {
       'ゲスト画面の黒い部分を透明にして、選んだウィンドウ（動画プレーヤ、配信サイトのタブ、demo_earth など）を透かして表示します。',
     settingsSuperimposeEnabled: () => '有効にする',
     settingsSuperimposeSource: () => '背景',
-    settingsSuperimposeMode: () => 'キー方式',
-    settingsSuperimposeModeLuma: () => '輝度キー',
-    settingsSuperimposeModeExact: () => '完全な黒のみ',
-    settingsSuperimposeThreshold: () => 'しきい値',
-    settingsSuperimposeSoftness: () => '柔らかさ',
     settingsSuperimposeBrightness: () => '背景の明るさ',
     settingsSuperimposeFit: () => '背景の合わせ方',
     settingsSuperimposeFailed: () => '背景のウィンドウが選択されませんでした。',
@@ -1252,11 +1242,6 @@ const STRINGS: Record<Lang, Dict> = {
       'Makes the black parts of the guest screen transparent so a chosen window shows through: a video player, a streaming tab, demo_earth, and so on.',
     settingsSuperimposeEnabled: () => 'Enable',
     settingsSuperimposeSource: () => 'Background',
-    settingsSuperimposeMode: () => 'Key mode',
-    settingsSuperimposeModeLuma: () => 'Luma key',
-    settingsSuperimposeModeExact: () => 'Exact black only',
-    settingsSuperimposeThreshold: () => 'Threshold',
-    settingsSuperimposeSoftness: () => 'Softness',
     settingsSuperimposeBrightness: () => 'Background brightness',
     settingsSuperimposeFit: () => 'Background fit',
     settingsSuperimposeFailed: () => 'No background window was selected.',

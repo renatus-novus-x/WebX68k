@@ -257,13 +257,12 @@ export function isCoreOptionUpdateMessage(message: unknown): message is CoreOpti
 // 既定経路は Worker 内の LibretroHost が RGB565→RGBA 変換表へアルファを
 // 焼き込むため、キーイング設定は Worker へ送る必要がある。低頻度・応答不要
 // なので CORE_OPTION_UPDATE_KIND と同じ専用メッセージにする。
-// keying=null は解除(全画素不透明)。型は src/rgb565.ts の KeyingOptions と
-// 同じ形をここに複製する(循環 import 回避、HostFsAttachMode と同じ流儀)。
+// keying は完全な黒を透明化するかどうか(false で全画素不透明)。
 export const KEYING_UPDATE_KIND = 'keyingUpdate' as const;
 
 export interface KeyingUpdateMessage {
   kind: typeof KEYING_UPDATE_KIND;
-  keying: { mode: 'exact-black' | 'luma'; threshold: number; softness: number } | null;
+  keying: boolean;
 }
 
 export function isKeyingUpdateMessage(message: unknown): message is KeyingUpdateMessage {
