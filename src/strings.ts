@@ -250,6 +250,8 @@ interface Dict {
   settingsSuperimposeBrightness(): string;
   settingsSuperimposeFit(): string;
   settingsSuperimposeFailed(): string;
+  settingsSuperimposePick(): string;
+  settingsSuperimposeCaptureEnded(): string;
   settingsSuperimposeCrop(): string;
   settingsSuperimposeCropTop(): string;
   settingsSuperimposeCropRight(): string;
@@ -812,6 +814,8 @@ const STRINGS: Record<Lang, Dict> = {
     settingsSuperimposeBrightness: () => '背景の明るさ',
     settingsSuperimposeFit: () => '背景の合わせ方',
     settingsSuperimposeFailed: () => '背景を取得できませんでした(許可されなかった可能性があります)。',
+    settingsSuperimposePick: () => 'ウィンドウを選ぶ',
+    settingsSuperimposeCaptureEnded: () => '背景のキャプチャが終了しました。設定から選び直せます。',
     settingsSuperimposeCrop: () => '背景の切り取り',
     settingsSuperimposeCropTop: () => '上',
     settingsSuperimposeCropRight: () => '右',
@@ -1274,6 +1278,8 @@ const STRINGS: Record<Lang, Dict> = {
     settingsSuperimposeBrightness: () => 'Background brightness',
     settingsSuperimposeFit: () => 'Background fit',
     settingsSuperimposeFailed: () => 'Could not get the background (permission may have been denied).',
+    settingsSuperimposePick: () => 'Choose window',
+    settingsSuperimposeCaptureEnded: () => 'Background capture ended. You can choose again in Settings.',
     settingsSuperimposeCrop: () => 'Background crop',
     settingsSuperimposeCropTop: () => 'Top',
     settingsSuperimposeCropRight: () => 'Right',

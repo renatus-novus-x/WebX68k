@@ -287,6 +287,7 @@ const sharpView = new SharpView(stageEl, canvas);
 // 背景は .stage 内の DOM レイヤ(src/superimpose.ts)に置く。
 // ?superimpose=1 で内蔵デモ背景を有効化して開ける(共有URL用、保存はしない)。
 const superimposeBg = new SuperimposeBackground(stageEl, canvas);
+superimposeBg.onStreamEnded = () => showToast(t('settingsSuperimposeCaptureEnded'), 8000);
 let superimposeSettings: SuperimposeSettings = loadSuperimposeSettings();
 const superimposeUrlParam = new URLSearchParams(location.search).get('superimpose');
 if (superimposeUrlParam === '1') {
@@ -5538,6 +5539,7 @@ const cfgSuperimposeCrop = {
   bottom: document.getElementById('cfg-superimpose-crop-bottom') as HTMLInputElement,
   left: document.getElementById('cfg-superimpose-crop-left') as HTMLInputElement,
 };
+const cfgSuperimposePick = document.getElementById('cfg-superimpose-pick') as HTMLButtonElement;
 const cfgSuperimposeCropReset = document.getElementById(
   'cfg-superimpose-crop-reset',
 ) as HTMLButtonElement;
@@ -5553,6 +5555,8 @@ function syncSuperimposeUi(): void {
   cfgSuperimposeSoftness.value = String(superimposeSettings.keying.softness);
   cfgSuperimposeBrightness.value = String(superimposeSettings.brightness);
   cfgSuperimposeFit.value = superimposeSettings.fit;
+  cfgSuperimposePick.hidden =
+    superimposeSettings.source !== 'display' && superimposeSettings.source !== 'camera';
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     cfgSuperimposeCrop[side].value = String(superimposeSettings.crop[side]);
     document.getElementById(`superimpose-crop-${side}-value`)!.textContent =
@@ -5618,6 +5622,11 @@ for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     applySuperimpose();
   });
 }
+cfgSuperimposePick.addEventListener('click', () => {
+  // 同じソースの選び直し用。select の change では再選択できないため専用ボタンにする。
+  const kind = superimposeSettings.source === 'camera' ? 'camera' : 'display';
+  void setSuperimposeSource(kind);
+});
 cfgSuperimposeCropReset.addEventListener('click', () => {
   superimposeSettings.crop = { top: 0, right: 0, bottom: 0, left: 0 };
   syncSuperimposeUi();
@@ -5818,6 +5827,7 @@ function applyDocumentStrings(): void {
   document.getElementById('settings-superimpose-crop-bottom-label')!.textContent = t('settingsSuperimposeCropBottom');
   document.getElementById('settings-superimpose-crop-left-label')!.textContent = t('settingsSuperimposeCropLeft');
   cfgSuperimposeCropReset.textContent = t('settingsSuperimposeCropReset');
+  cfgSuperimposePick.textContent = t('settingsSuperimposePick');
   setBiosStatus(biosIplStatus, biosIplState);
   setBiosStatus(biosCgStatus, biosCgState);
 

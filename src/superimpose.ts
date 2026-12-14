@@ -308,6 +308,9 @@ export class SuperimposeBackground {
     this.showStream(stream);
   }
 
+  /** キャプチャ/カメラのトラックが終わったときの通知先(main がトーストを出す)。 */
+  onStreamEnded: (() => void) | null = null;
+
   private showStream(stream: MediaStream): void {
     const video = document.createElement('video');
     video.className = 'superimpose-media';
@@ -317,6 +320,11 @@ export class SuperimposeBackground {
     video.srcObject = stream;
     this.setMedia(video);
     this.stream = stream;
+    for (const track of stream.getVideoTracks()) {
+      track.addEventListener('ended', () => {
+        if (this.stream === stream) this.onStreamEnded?.();
+      });
+    }
     void video.play().catch(() => {});
   }
 
