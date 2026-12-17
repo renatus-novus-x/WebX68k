@@ -1,7 +1,7 @@
-// 試作検証: dist を配信し、Human68k 起動後に背景窓キャプチャを選び、
+// 試作検証: dist を配信し、Human68k 起動後に背景カメラ(既定ソース)を開始し、
 // ゲスト canvas の透明化と背景合成を確認する。
-// 実デスクトップのピッカーは使えないため、getDisplayMedia を合成 canvas の
-// captureStream で差し替える(ピッカー自体の確認は実機で行う)。
+// 実カメラは使えないため、getUserMedia / getDisplayMedia を合成 canvas の
+// captureStream で差し替える(実デバイスの確認は実機で行う)。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +55,13 @@ await page.evaluateOnNewDocument(() => {
   setInterval(draw, 100);
   const stream = c.captureStream(30);
   Object.defineProperty(navigator, 'mediaDevices', {
-    value: { getDisplayMedia: async () => stream },
+    value: {
+      getDisplayMedia: async () => stream,
+      getUserMedia: async () => stream,
+      enumerateDevices: async () => [
+        { kind: 'videoinput', deviceId: 'fake-hdmi', label: 'Fake HDMI Capture' },
+      ],
+    },
     configurable: true,
   });
 });
@@ -106,7 +112,7 @@ async function collectStats(label) {
 // 背景未選択の間はキーイングされず通常表示(透明画素なし)であること
 const before = await collectStats('before-pick');
 
-// 設定から「ウィンドウを選ぶ」(差し替え済み getDisplayMedia が即座に返す)
+// 設定から「カメラを開始」(差し替え済み getUserMedia が即座に返す)
 await page.evaluate(() => document.getElementById('btn-settings')?.click());
 await new Promise((r) => setTimeout(r, 400));
 await page.evaluate(() => document.getElementById('cfg-superimpose-pick')?.click());
