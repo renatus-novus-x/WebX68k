@@ -4,14 +4,18 @@
  * 前景(ゲスト画面)のキーイングは RGB565→RGBA 変換表(src/rgb565.ts)に
  * アルファとして焼き込まれ、#screen 自体が透明部分を持つ。背景はこの
  * レイヤが .stage 内で #screen の真下に置く DOM 要素であり、合成は
- * ブラウザのコンポジタが行う。背景ソースは画面/ウィンドウ/タブの
- * キャプチャ(getDisplayMedia)のみ。動画ファイル・配信サイト・カメラも
- * それらを表示する窓をキャプチャすれば同じことができるため、ソースは
- * 一本化している。ピクセルを読み戻さないので、DRM 保護された映像も
- * 保護のため黒くキャプチャされる場合を除き通常どおり表示される。
+ * ブラウザのコンポジタが行う。背景ソースはカメラ(getUserMedia。
+ * HDMI キャプチャ機器もカメラとして見える)をメインとし、画面/
+ * ウインドウ/タブのキャプチャ(getDisplayMedia)を補助とする。
+ * ウインドウキャプチャはマウスポインタが映像に焼き込まれ、Chrome は
+ * cursor:'never' 指定に未対応なため、カーソル二重表示を避けたい場合は
+ * カメラ/HDMI 入力が本命になる。
  */
 
 export type SuperimposeFit = 'cover' | 'contain' | 'fill';
+
+/** 背景ソース。'camera' は HDMI キャプチャ機器を含むカメラ入力。 */
+export type SuperimposeSource = 'camera' | 'display';
 
 /** 背景の切り取り量(各辺から何%削るか)。窓キャプチャのタイトルバー除去などに使う。 */
 export interface SuperimposeCrop {
@@ -45,6 +49,9 @@ export function cropTransform(crop: SuperimposeCrop): string {
 
 export interface SuperimposeSettings {
   enabled: boolean;
+  source: SuperimposeSource;
+  /** 選択中のカメラの deviceId(空文字は既定デバイス)。 */
+  cameraDeviceId: string;
   /** 背景の明るさ 0..1(CSS filter: brightness)。 */
   brightness: number;
   fit: SuperimposeFit;
@@ -53,6 +60,8 @@ export interface SuperimposeSettings {
 
 export const DEFAULT_SUPERIMPOSE: SuperimposeSettings = {
   enabled: false,
+  source: 'camera',
+  cameraDeviceId: '',
   brightness: 1,
   fit: 'cover',
   crop: { ...DEFAULT_CROP },
@@ -64,15 +73,18 @@ function cloneDefault(): SuperimposeSettings {
   return { ...DEFAULT_SUPERIMPOSE, crop: { ...DEFAULT_CROP } };
 }
 
-/** 保存済み設定を読む。キャプチャ自体は許可が永続化されないため毎回選び直す。 */
+/** 保存済み設定を読む。カメラの許可はサイトに記憶されるが、
+ * ウインドウキャプチャの許可は永続化されないため毎回選び直す。 */
 export function loadSuperimposeSettings(): SuperimposeSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return cloneDefault();
     const parsed = JSON.parse(raw) as Partial<SuperimposeSettings>;
-    // 旧版の保存値に残る keying / source 等の余分なキーは拾わない。
+    // 旧版の保存値に残る余分なキーは拾わない。
     return {
       enabled: parsed.enabled ?? DEFAULT_SUPERIMPOSE.enabled,
+      source: parsed.source === 'display' ? 'display' : 'camera',
+      cameraDeviceId: parsed.cameraDeviceId ?? '',
       brightness: parsed.brightness ?? DEFAULT_SUPERIMPOSE.brightness,
       fit: parsed.fit ?? DEFAULT_SUPERIMPOSE.fit,
       crop: { ...DEFAULT_CROP, ...(parsed.crop ?? {}) },
@@ -124,22 +136,7 @@ export class SuperimposeBackground {
     }
   }
 
-  /**
-   * 画面/ウィンドウ/タブのキャプチャを背景にする(要ユーザー操作+許可)。
-   * 任意の窓をプログラムから名指しすることはできない(ブラウザの安全設計)。
-   * できるのはピッカーの初期表示を「ウィンドウ」に寄せ、自タブを候補から
-   * 外すことまでで、最終選択は必ずユーザーがピッカーで行う。
-   */
-  async showDisplayCapture(): Promise<void> {
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      // cursor:'never' はキャプチャ映像にマウスポインタを焼き込まない指定だが、
-      // Chrome は未対応で無視する(2026-12-14 実機確認)。対応ブラウザ向けに残す。
-      // Chrome では背景窓の矩形の外にポインタを置くのが回避策。
-      video: { displaySurface: 'window', cursor: 'never' },
-      audio: false,
-      // Chrome 拡張: 自タブを候補から除外(合わせ鏡防止)。非対応ブラウザは無視する。
-      selfBrowserSurface: 'exclude',
-    } as DisplayMediaStreamOptions);
+  private attachStream(stream: MediaStream): void {
     const video = document.createElement('video');
     video.className = 'superimpose-media';
     video.autoplay = true;
@@ -159,6 +156,69 @@ export class SuperimposeBackground {
     }
     this.apply(this.settings);
     void video.play().catch(() => {});
+  }
+
+  /**
+   * カメラ(HDMI キャプチャ機器含む)を背景にする。実際に使われた
+   * deviceId を返す(保存して次回の既定にするため)。
+   * 保存済みデバイスが見つからない場合は既定デバイスへ落とす。
+   * 音声は現時点では取り込まない(HDMI 音声は将来課題)。
+   */
+  async showCamera(deviceId: string): Promise<string> {
+    const base: MediaTrackConstraints = {
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+      frameRate: { ideal: 60 },
+    };
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: deviceId ? { ...base, deviceId: { exact: deviceId } } : base,
+        audio: false,
+      });
+    } catch (err) {
+      if (!deviceId || (err as DOMException)?.name !== 'OverconstrainedError') throw err;
+      stream = await navigator.mediaDevices.getUserMedia({ video: base, audio: false });
+    }
+    this.attachStream(stream);
+    return stream.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId;
+  }
+
+  /** カメラデバイス一覧(ラベルは許可後にのみ入る)。 */
+  async listCameras(): Promise<MediaDeviceInfo[]> {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.filter((d) => d.kind === 'videoinput');
+  }
+
+  /** カメラ許可が既に下りているか(起動時の自動開始の判定用)。 */
+  async cameraPermissionGranted(): Promise<boolean> {
+    try {
+      const status = await navigator.permissions.query({
+        name: 'camera' as PermissionName,
+      });
+      return status.state === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 画面/ウインドウ/タブのキャプチャを背景にする(要ユーザー操作+許可)。
+   * 任意の窓をプログラムから名指しすることはできない(ブラウザの安全設計)。
+   * できるのはピッカーの初期表示を「ウィンドウ」に寄せ、自タブを候補から
+   * 外すことまでで、最終選択は必ずユーザーがピッカーで行う。
+   */
+  async showDisplayCapture(): Promise<void> {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      // cursor:'never' はキャプチャ映像にマウスポインタを焼き込まない指定だが、
+      // Chrome は未対応で無視する(2026-12-14 実機確認)。対応ブラウザ向けに残す。
+      // Chrome では背景窓の矩形の外にポインタを置くのが回避策。
+      video: { displaySurface: 'window', cursor: 'never' },
+      audio: false,
+      // Chrome 拡張: 自タブを候補から除外(合わせ鏡防止)。非対応ブラウザは無視する。
+      selfBrowserSurface: 'exclude',
+    } as DisplayMediaStreamOptions);
+    this.attachStream(stream);
   }
 
   clear(): void {

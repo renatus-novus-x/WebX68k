@@ -283,8 +283,7 @@ const sharpView = new SharpView(stageEl, canvas);
 // --- スーパーインポーズ ---
 // 前景のキーイングは LibretroHost の変換表(src/rgb565.ts)に焼き込み、
 // 背景は .stage 内の DOM レイヤ(src/superimpose.ts)に置く。
-// ?superimpose=1 で有効化して開ける(共有URL用、保存はしない。背景の窓は
-// ピッカーのユーザー操作が要るため、開いた後に設定から選ぶ)。
+// ?superimpose=1 で有効化して開ける(共有URL用、保存はしない)。
 const superimposeBg = new SuperimposeBackground(stageEl, canvas);
 superimposeBg.onStreamEnded = () => {
   // 共有停止・背景窓を閉じた場合は凍った最終フレームを残さず通常表示へ戻す。
@@ -320,11 +319,18 @@ function applySuperimpose(save = true): void {
   if (save) saveSuperimposeSettings(superimposeSettings);
 }
 
-async function pickSuperimposeWindow(): Promise<void> {
+async function startSuperimposeBackground(showError = true): Promise<void> {
   try {
-    await superimposeBg.showDisplayCapture();
+    if (superimposeSettings.source === 'camera') {
+      superimposeSettings.cameraDeviceId = await superimposeBg.showCamera(
+        superimposeSettings.cameraDeviceId,
+      );
+      void refreshSuperimposeCameras();
+    } else {
+      await superimposeBg.showDisplayCapture();
+    }
   } catch {
-    showToast(t('settingsSuperimposeFailed'), 8000);
+    if (showError) showToast(t('settingsSuperimposeFailed'), 8000);
   }
   applySuperimpose();
 }
@@ -5527,6 +5533,9 @@ cfgBootDevice.addEventListener('change', () => {
 
 // スーパーインポーズ設定 UI の配線。
 const cfgSuperimposeEnabled = document.getElementById('cfg-superimpose-enabled') as HTMLInputElement;
+const cfgSuperimposeSource = document.getElementById('cfg-superimpose-source') as HTMLSelectElement;
+const superimposeCameraRow = document.getElementById('superimpose-camera-row') as HTMLDivElement;
+const cfgSuperimposeCamera = document.getElementById('cfg-superimpose-camera') as HTMLSelectElement;
 const cfgSuperimposeBrightness = document.getElementById('cfg-superimpose-brightness') as HTMLInputElement;
 const cfgSuperimposeFit = document.getElementById('cfg-superimpose-fit') as HTMLSelectElement;
 const cfgSuperimposeCrop = {
@@ -5540,8 +5549,33 @@ const cfgSuperimposeCropReset = document.getElementById(
   'cfg-superimpose-crop-reset',
 ) as HTMLButtonElement;
 
+async function refreshSuperimposeCameras(): Promise<void> {
+  try {
+    const cameras = await superimposeBg.listCameras();
+    cfgSuperimposeCamera.replaceChildren(
+      ...cameras.map((camera, i) => {
+        const option = document.createElement('option');
+        option.value = camera.deviceId;
+        option.textContent = camera.label || `${t('settingsSuperimposeCameraName')} ${i + 1}`;
+        return option;
+      }),
+    );
+    if (superimposeSettings.cameraDeviceId) {
+      cfgSuperimposeCamera.value = superimposeSettings.cameraDeviceId;
+    }
+  } catch {
+    // 一覧が取れなくても既定デバイスでの開始はできる。
+  }
+}
+
 function syncSuperimposeUi(): void {
   cfgSuperimposeEnabled.checked = superimposeSettings.enabled;
+  cfgSuperimposeSource.value = superimposeSettings.source;
+  superimposeCameraRow.hidden = superimposeSettings.source !== 'camera';
+  cfgSuperimposePick.textContent =
+    superimposeSettings.source === 'camera'
+      ? t('settingsSuperimposeCameraStart')
+      : t('settingsSuperimposePick');
   cfgSuperimposeBrightness.value = String(superimposeSettings.brightness);
   cfgSuperimposeFit.value = superimposeSettings.fit;
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
@@ -5556,7 +5590,7 @@ function syncSuperimposeUi(): void {
 cfgSuperimposeEnabled.addEventListener('change', () => {
   superimposeSettings.enabled = cfgSuperimposeEnabled.checked;
   if (superimposeSettings.enabled && !superimposeBg.mediaElement) {
-    void pickSuperimposeWindow();
+    void startSuperimposeBackground();
   }
   if (!superimposeSettings.enabled) {
     // 無効化したらキャプチャも止める(共有中表示を残さない)。
@@ -5580,10 +5614,24 @@ for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     applySuperimpose();
   });
 }
+cfgSuperimposeSource.addEventListener('change', () => {
+  superimposeSettings.source = cfgSuperimposeSource.value as SuperimposeSettings['source'];
+  syncSuperimposeUi();
+  if (superimposeSettings.enabled) void startSuperimposeBackground();
+  else applySuperimpose();
+});
+cfgSuperimposeCamera.addEventListener('change', () => {
+  superimposeSettings.cameraDeviceId = cfgSuperimposeCamera.value;
+  if (superimposeSettings.enabled && superimposeSettings.source === 'camera') {
+    void startSuperimposeBackground();
+  } else {
+    applySuperimpose();
+  }
+});
 cfgSuperimposePick.addEventListener('click', () => {
   superimposeSettings.enabled = true;
   syncSuperimposeUi();
-  void pickSuperimposeWindow();
+  void startSuperimposeBackground();
 });
 cfgSuperimposeCropReset.addEventListener('click', () => {
   superimposeSettings.crop = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -5591,9 +5639,15 @@ cfgSuperimposeCropReset.addEventListener('click', () => {
   applySuperimpose();
 });
 syncSuperimposeUi();
-// キャプチャの許可は永続化されないため、起動時は背景未選択のまま通常表示し、
-// 背景の窓は設定の「ウィンドウを選ぶ」から選び直す(選んだ時点でキーイング開始)。
+void refreshSuperimposeCameras();
 applySuperimpose(false);
+// カメラは許可が記憶されるため、有効化済みで許可も下りていれば自動開始する。
+// ウインドウキャプチャは許可が永続化されないので選び直しが要る。
+if (superimposeSettings.enabled && superimposeSettings.source === 'camera') {
+  void superimposeBg.cameraPermissionGranted().then((granted) => {
+    if (granted) void startSuperimposeBackground(false);
+  });
+}
 
 function openSettingsDialog(): void {
   settingsBackdrop.classList.remove('hidden');
@@ -5764,6 +5818,10 @@ function applyDocumentStrings(): void {
   document.getElementById('settings-superimpose-note')!.textContent = t('settingsSuperimposeNote');
   document.getElementById('settings-superimpose-enabled-label')!.textContent = t('settingsSuperimposeEnabled');
   document.getElementById('settings-superimpose-source-label')!.textContent = t('settingsSuperimposeSource');
+  document.getElementById('superimpose-source-camera')!.textContent = t('settingsSuperimposeSourceCamera');
+  document.getElementById('superimpose-source-display')!.textContent = t('settingsSuperimposeSourceDisplay');
+  document.getElementById('settings-superimpose-camera-label')!.textContent = t('settingsSuperimposeCamera');
+  syncSuperimposeUi();
   document.getElementById('settings-superimpose-brightness-label')!.textContent = t('settingsSuperimposeBrightness');
   document.getElementById('settings-superimpose-fit-label')!.textContent = t('settingsSuperimposeFit');
   document.getElementById('settings-superimpose-crop-label')!.textContent = t('settingsSuperimposeCrop');
@@ -5772,7 +5830,6 @@ function applyDocumentStrings(): void {
   document.getElementById('settings-superimpose-crop-bottom-label')!.textContent = t('settingsSuperimposeCropBottom');
   document.getElementById('settings-superimpose-crop-left-label')!.textContent = t('settingsSuperimposeCropLeft');
   cfgSuperimposeCropReset.textContent = t('settingsSuperimposeCropReset');
-  cfgSuperimposePick.textContent = t('settingsSuperimposePick');
   setBiosStatus(biosIplStatus, biosIplState);
   setBiosStatus(biosCgStatus, biosCgState);
 

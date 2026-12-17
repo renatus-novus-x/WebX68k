@@ -236,6 +236,11 @@ interface Dict {
   settingsSuperimposeNote(): string;
   settingsSuperimposeEnabled(): string;
   settingsSuperimposeSource(): string;
+  settingsSuperimposeSourceCamera(): string;
+  settingsSuperimposeSourceDisplay(): string;
+  settingsSuperimposeCamera(): string;
+  settingsSuperimposeCameraName(): string;
+  settingsSuperimposeCameraStart(): string;
   settingsSuperimposeBrightness(): string;
   settingsSuperimposeFit(): string;
   settingsSuperimposeFailed(): string;
@@ -786,14 +791,19 @@ const STRINGS: Record<Lang, Dict> = {
     settingsClose: () => '閉じる',
     settingsSuperimposeTitle: () => 'スーパーインポーズ',
     settingsSuperimposeNote: () =>
-      'ゲスト画面の黒い部分を透明にして、選んだウィンドウ（動画プレーヤ、配信サイトのタブ、demo_earth など）を透かして表示します。',
+      'ゲスト画面の黒い部分を透明にして、カメラ（HDMI入力）や選んだウインドウの映像を透かして表示します。',
     settingsSuperimposeEnabled: () => '有効にする',
     settingsSuperimposeSource: () => '背景',
+    settingsSuperimposeSourceCamera: () => 'カメラ（HDMI入力）',
+    settingsSuperimposeSourceDisplay: () => 'ウインドウキャプチャ',
+    settingsSuperimposeCamera: () => 'カメラ',
+    settingsSuperimposeCameraName: () => 'カメラ',
+    settingsSuperimposeCameraStart: () => 'カメラを開始',
     settingsSuperimposeBrightness: () => '背景の明るさ',
     settingsSuperimposeFit: () => '背景の合わせ方',
-    settingsSuperimposeFailed: () => '背景のウィンドウが選択されませんでした。',
-    settingsSuperimposePick: () => 'ウィンドウを選ぶ',
-    settingsSuperimposeCaptureEnded: () => '背景のキャプチャが終了しました。設定から選び直せます。',
+    settingsSuperimposeFailed: () => '背景を取得できませんでした（許可されなかった可能性があります）。',
+    settingsSuperimposePick: () => 'ウインドウを選ぶ',
+    settingsSuperimposeCaptureEnded: () => '背景の映像が終了しました。設定から開始し直せます。',
     settingsSuperimposeCrop: () => '背景の切り取り',
     settingsSuperimposeCropTop: () => '上',
     settingsSuperimposeCropRight: () => '右',
@@ -1239,14 +1249,19 @@ const STRINGS: Record<Lang, Dict> = {
     settingsClose: () => 'Close',
     settingsSuperimposeTitle: () => 'Superimpose',
     settingsSuperimposeNote: () =>
-      'Makes the black parts of the guest screen transparent so a chosen window shows through: a video player, a streaming tab, demo_earth, and so on.',
+      'Makes the black parts of the guest screen transparent so a camera (HDMI input) or a chosen window shows through.',
     settingsSuperimposeEnabled: () => 'Enable',
     settingsSuperimposeSource: () => 'Background',
+    settingsSuperimposeSourceCamera: () => 'Camera (HDMI input)',
+    settingsSuperimposeSourceDisplay: () => 'Window capture',
+    settingsSuperimposeCamera: () => 'Camera',
+    settingsSuperimposeCameraName: () => 'Camera',
+    settingsSuperimposeCameraStart: () => 'Start camera',
     settingsSuperimposeBrightness: () => 'Background brightness',
     settingsSuperimposeFit: () => 'Background fit',
-    settingsSuperimposeFailed: () => 'No background window was selected.',
+    settingsSuperimposeFailed: () => 'Could not get the background (permission may have been denied).',
     settingsSuperimposePick: () => 'Choose window',
-    settingsSuperimposeCaptureEnded: () => 'Background capture ended. You can choose again in Settings.',
+    settingsSuperimposeCaptureEnded: () => 'Background video ended. You can start it again in Settings.',
     settingsSuperimposeCrop: () => 'Background crop',
     settingsSuperimposeCropTop: () => 'Top',
     settingsSuperimposeCropRight: () => 'Right',

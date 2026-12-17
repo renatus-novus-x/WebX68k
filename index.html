@@ -422,8 +422,16 @@
         <input id="cfg-superimpose-enabled" type="checkbox" />
       </div>
       <div class="field-row">
-        <span id="settings-superimpose-source-label">背景</span>
-        <button id="cfg-superimpose-pick" type="button" class="rom-close-btn">ウィンドウを選ぶ</button>
+        <label id="settings-superimpose-source-label" for="cfg-superimpose-source">背景</label>
+        <select id="cfg-superimpose-source">
+          <option id="superimpose-source-camera" value="camera">カメラ（HDMI入力）</option>
+          <option id="superimpose-source-display" value="display">ウインドウキャプチャ</option>
+        </select>
+        <button id="cfg-superimpose-pick" type="button" class="rom-close-btn">カメラを開始</button>
+      </div>
+      <div class="field-row" id="superimpose-camera-row">
+        <label id="settings-superimpose-camera-label" for="cfg-superimpose-camera">カメラ</label>
+        <select id="cfg-superimpose-camera"></select>
       </div>
       <div class="field-row">
         <label id="settings-superimpose-brightness-label" for="cfg-superimpose-brightness">背景の明るさ</label>
